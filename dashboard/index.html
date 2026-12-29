@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Returns Spike Monitor</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-0: #f6f7f9; --surface-1: #ffffff; --border: #e3e5e8; --grid: #eceef1;
+  --text-primary: #191919; --text-secondary: #666666; --text-muted: #8a8a8a;
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --ref: #9a9a9a;
+  --seq-0: #f2f7fe; --seq-1: #cce3fd; --seq-2: #9dc8f7; --seq-3: #6aabf1; --seq-4: #338ced; --seq-5: #2370cd; --seq-6: #1757ac; --seq-7: #0e3d7e;
+  --row-hover: #f1f5fb; --row-sel: #e4eefb; --cell-ink-hi: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-0: #111111; --surface-1: #191919; --border: #2e2e2e; --grid: #262626;
+    --text-primary: #efefef; --text-secondary: #9c9c9c; --text-muted: #7a7a7a;
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --ref: #8a8a8a;
+    --seq-0: #1b2330; --seq-1: #0e3d7e; --seq-2: #0f4a96; --seq-3: #1757ac; --seq-4: #1b64be; --seq-5: #2370cd; --seq-6: #519ced; --seq-7: #9dc8f7;
+    --row-hover: #222a35; --row-sel: #1c2e48; --cell-ink-hi: #0b1220;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.viz-root { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; background: var(--surface-0); color: var(--text-primary); min-height: 100vh; padding: 20px 24px 40px; font-size: 14px; }
+h1 { font-size: 20px; margin: 0 0 4px; }
+.sub { color: var(--text-secondary); font-size: 13px; margin: 0 0 16px; max-width: 980px; line-height: 1.45; }
+.filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin-bottom: 16px; }
+.filters label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-secondary); }
+select, input[type=search] { font: inherit; font-size: 13px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-1); color: var(--text-primary); min-width: 150px; }
+button { font: inherit; font-size: 13px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-1); color: var(--text-primary); cursor: pointer; }
+button:hover { background: var(--row-hover); }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.kpi { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+.kpi .v { font-size: 24px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.kpi .l { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+.kpi .n { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+@media (max-width: 1000px) { .grid2 { grid-template-columns: 1fr; } }
+.card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; position: relative; min-width: 0; }
+.card h2 { font-size: 14px; margin: 0 0 2px; }
+.card .cap { font-size: 12px; color: var(--text-secondary); margin: 0 0 8px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 6px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.ln { width: 14px; height: 0; border-top: 2px solid; display: inline-block; }
+.ln.dash { border-top-style: dashed; }
+svg { display: block; width: 100%; overflow: visible; }
+svg text { fill: var(--text-secondary); font-size: 11px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 12px; box-shadow: 0 4px 14px rgba(0,0,0,.12); display: none; z-index: 10; max-width: 300px; }
+.tip .h { color: var(--text-secondary); margin-bottom: 4px; }
+.tip .r { display: flex; align-items: center; gap: 6px; }
+.tip .r b { font-variant-numeric: tabular-nums; }
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+th { color: var(--text-secondary); font-weight: 600; cursor: pointer; user-select: none; position: sticky; top: 0; background: var(--surface-1); }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+td.desc { white-space: normal; min-width: 180px; }
+tbody tr { cursor: pointer; }
+tbody tr:hover { background: var(--row-hover); }
+tbody tr.sel { background: var(--row-sel); }
+.tablewrap { max-height: 440px; overflow: auto; }
+.pill { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; }
+.toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+.toolbar .count { color: var(--text-secondary); font-size: 12px; margin-left: auto; }
+.matrix td.cell { text-align: right; font-variant-numeric: tabular-nums; border: 2px solid var(--surface-1); border-radius: 4px; }
+.drill { display: none; }
+.drill.open { display: block; }
+.drill .meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin: 8px 0 12px; }
+.drill .meta div { font-size: 12px; color: var(--text-secondary); }
+.drill .meta b { display: block; font-size: 16px; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.verdict { font-size: 13px; line-height: 1.5; padding: 10px 12px; border-left: 3px solid var(--series-1); background: var(--surface-0); border-radius: 4px; margin-bottom: 12px; }
+.barlist .row { display: grid; grid-template-columns: 120px 1fr 60px; gap: 8px; align-items: center; font-size: 12px; margin: 4px 0; }
+.barlist .track { height: 10px; background: var(--grid); border-radius: 4px; overflow: hidden; }
+.barlist .fill { height: 100%; background: var(--series-1); border-radius: 0 4px 4px 0; }
+.barlist .val { text-align: right; font-variant-numeric: tabular-nums; }
+details { margin-top: 8px; font-size: 12px; color: var(--text-secondary); }
+details table { margin-top: 6px; }
+.foot { color: var(--text-muted); font-size: 12px; margin-top: 20px; line-height: 1.5; max-width: 980px; }
+</style>
+</head>
+<body>
+<div class="viz-root">
+  <h1>Returns Spike Monitor</h1>
+  <p class="sub">Weekly product-level return monitoring on the public UCI Online Retail II dataset (Dec 2009 – Dec 2011, 1,021,130 cleaned lines).
+    A product-week is flagged when its return rate is far above that product's own trailing 8-week baseline (binomial z ≥ 3, ≥ 20 excess units, ≥ 2× baseline).
+    Each flag is routed to a queue: <b>Account-level</b> (≥ 80% of returns from one customer), <b>Product-level</b> (≥ 3 customers, none above 50%) or <b>Needs review</b>.</p>
+
+  <div class="filters" role="group" aria-label="Filters">
+    <label>Period<select id="fPeriod">
+      <option value="all">All weeks</option><option value="y1">Dec 2009 – Nov 2010</option><option value="y2">Dec 2010 – Dec 2011</option></select></label>
+    <label>Country<select id="fCountry"></select></label>
+    <label>Customer cohort<select id="fCohort"><option value="all">All cohorts</option><option value="0">New</option><option value="1">Repeat</option><option value="2">Guest (no ID)</option></select></label>
+    <label>Queue<select id="fQueue"><option value="all">All queues</option><option>Account-level</option><option>Product-level</option><option>Needs review</option></select></label>
+    <button id="reset" type="button">Reset</button>
+  </div>
+
+  <div class="kpis" id="kpis"></div>
+
+  <div class="grid2">
+    <div class="card">
+      <h2>Weekly return rate</h2>
+      <p class="cap">Returned ÷ sold units per week, against the 2-year platform rate. Filters: period, country, cohort.</p>
+      <div class="legend"><span><i class="ln" style="border-color:var(--series-1)"></i>Weekly return rate</span><span><i class="ln dash" style="border-color:var(--ref)"></i>Platform rate (all data)</span></div>
+      <div id="cRate"></div>
+      <details><summary>View as table</summary><div class="tablewrap" id="tRate"></div></details>
+    </div>
+    <div class="card">
+      <h2>Spike flags per week, by queue</h2>
+      <p class="cap">Number of product-weeks flagged. Filters: period, country (top returning country), queue.</p>
+      <div class="legend" id="qLegend"></div>
+      <div id="cFlags"></div>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h2>Top 10 contributors</h2>
+      <p class="cap">Products ranked by excess returned units (returned − expected) across their flagged weeks.</p>
+      <div id="cTop"></div>
+    </div>
+    <div class="card">
+      <h2>Return rate by country and cohort</h2>
+      <p class="cap">Top 10 countries by units sold in the selected period. Darker = higher return rate.</p>
+      <div id="cMatrix"></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:16px">
+    <h2>Anomaly log</h2>
+    <p class="cap">Every flagged product-week. Click a row to drill down. Click a header to sort.</p>
+    <div class="toolbar"><input type="search" id="q" placeholder="Search product or code" aria-label="Search anomalies"><span class="count" id="count"></span></div>
+    <div class="tablewrap"><table id="tLog"><thead></thead><tbody></tbody></table></div>
+  </div>
+
+  <div class="card drill" id="drill">
+    <div style="display:flex;justify-content:space-between;align-items:start;gap:12px">
+      <div><h2 id="dTitle"></h2><p class="cap" id="dSub"></p></div>
+      <button type="button" id="dClose">Close</button>
+    </div>
+    <div class="meta" id="dMeta"></div>
+    <div class="verdict" id="dVerdict"></div>
+    <div class="grid2" style="margin-bottom:0">
+      <div>
+        <h2 style="font-size:13px">Weekly return rate vs this product's baseline</h2>
+        <div class="legend"><span><i class="ln" style="border-color:var(--series-1)"></i>Return rate</span><span><i class="ln dash" style="border-color:var(--ref)"></i>Trailing baseline</span><span><i class="sw" style="background:var(--series-2)"></i>Flagged week</span></div>
+        <div id="dChart"></div>
+      </div>
+      <div>
+        <h2 style="font-size:13px">Returns in the flagged week</h2>
+        <p class="cap">By country</p><div class="barlist" id="dCountry"></div>
+        <p class="cap" style="margin-top:10px">By customer cohort</p><div class="barlist" id="dCohort"></div>
+      </div>
+    </div>
+  </div>
+
+  <p class="foot">Limitations: the dataset is a mostly B2B UK wholesaler; credit notes mix cancellations and returns; returns are not linked to their original sale, so the weekly rate is a same-week proxy and can exceed 100%.
+    The dataset has no brand, return reason, pincode or payment mode, so product stands in for brand and country for city. Thresholds were set by judgement, not tuned on labelled incidents.
+    Source code and method: README.md in this repository.</p>
+  <div class="tip" id="tip" role="tooltip"></div>
+</div>
+
+<script src="data.js"></script>
+<script>
+(function () {
+  "use strict";
+  const D = window.RSM_DATA;
+  const Q = ["Account-level", "Product-level", "Needs review"];
+  const QC = { "Account-level": "var(--series-1)", "Product-level": "var(--series-2)", "Needs review": "var(--series-3)" };
+  const $ = (id) => document.getElementById(id);
+  const NS = "http://www.w3.org/2000/svg";
+  const fmt = new Intl.NumberFormat("en-IN");
+  const pct = (x, d = 2) => (x == null || !isFinite(x)) ? "–" : (100 * x).toFixed(d) + "%";
+  const repeatSet = new Set(D.repeat);
+  const W = D.weeks.length;
+  const half = D.weeks.findIndex((w) => w >= "2010-11-29");
+
+  // platform rate over all data (reference line)
+  let allS = 0, allR = 0;
+  for (const r of D.cube) { allS += r[4]; allR += r[5]; }
+  const PLATFORM = allR / allS;
+
+  // ---- filters ----
+  const cSel = $("fCountry");
+  addOpt(cSel, "all", "All countries");
+  D.countries.forEach((c, i) => addOpt(cSel, String(i), c));
+  function addOpt(sel, v, t) { const o = document.createElement("option"); o.value = v; o.textContent = t; sel.appendChild(o); }
+  const F = () => ({ period: $("fPeriod").value, country: $("fCountry").value, cohort: $("fCohort").value, queue: $("fQueue").value });
+  function weekIn(i, p) { return p === "all" || (p === "y1" ? i < half : i >= half); }
+  ["fPeriod", "fCountry", "fCohort", "fQueue"].forEach((id) => $(id).addEventListener("change", render));
+  $("reset").addEventListener("click", () => { ["fPeriod", "fCountry", "fCohort", "fQueue"].forEach((id) => $(id).value = "all"); render(); });
+
+  // ---- tooltip ----
+  const tip = $("tip");
+  function showTip(ev, head, rows) {
+    tip.replaceChildren();
+    const h = document.createElement("div"); h.className = "h"; h.textContent = head; tip.appendChild(h);
+    for (const [color, label, value] of rows) {
+      const r = document.createElement("div"); r.className = "r";
+      if (color) { const k = document.createElement("i"); k.className = "ln"; k.style.borderColor = color; r.appendChild(k); }
+      const b = document.createElement("b"); b.textContent = value; r.appendChild(b);
+      const s = document.createElement("span"); s.textContent = label; s.style.color = "var(--text-secondary)"; r.appendChild(s);
+      tip.appendChild(r);
+    }
+    tip.style.display = "block";
+    const x = Math.min(ev.clientX + 14, window.innerWidth - tip.offsetWidth - 8);
+    const y = Math.min(ev.clientY + 14, window.innerHeight - tip.offsetHeight - 8);
+    tip.style.left = x + "px"; tip.style.top = y + "px";
+  }
+  const hideTip = () => { tip.style.display = "none"; };
+
+  function el(tag, attrs, parent) {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function txt(parent, x, y, s, anchor = "start", extra = {}) {
+    const t = el("text", Object.assign({ x, y, "text-anchor": anchor }, extra), parent); t.textContent = s; return t;
+  }
+  function niceMax(v) { if (v <= 0) return 1; const p = Math.pow(10, Math.floor(Math.log10(v))); const m = v / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p; }
+  const monthLabel = (w) => { const d = new Date(w + "T00:00:00"); return d.toLocaleString("en-GB", { month: "short" }) + " " + String(d.getFullYear()).slice(2); };
+
+  // ---- line chart with crosshair (shared by main and drill-down) ----
+  function lineChart(host, idx, series, opts) {
+    host.replaceChildren();
+    const w = host.clientWidth || 560, h = opts.height || 220, m = { l: 44, r: 12, t: 8, b: 24 };
+    const svg = el("svg", { viewBox: `0 0 ${w} ${h}`, height: h, role: "img", "aria-label": opts.label }, host);
+    const vals = series.flatMap((s) => s.values.filter((v) => v != null && isFinite(v)));
+    const ymax = niceMax(Math.max(opts.minMax || 0, ...vals, 0.0001));
+    const X = (i) => m.l + (idx.length < 2 ? 0 : (i / (idx.length - 1)) * (w - m.l - m.r));
+    const Y = (v) => h - m.b - (v / ymax) * (h - m.t - m.b);
+    for (let k = 0; k <= 4; k++) {
+      const v = (ymax * k) / 4, y = Y(v);
+      el("line", { x1: m.l, x2: w - m.r, y1: y, y2: y, stroke: "var(--grid)", "stroke-width": 1 }, svg);
+      txt(svg, m.l - 6, y + 4, (100 * v).toFixed(ymax < 0.05 ? 1 : 0) + "%", "end");
+    }
+    let lastM = "";
+    idx.forEach((wi, i) => {
+      const lab = monthLabel(D.weeks[wi]);
+      const mon = D.weeks[wi].slice(5, 7);
+      if ((mon === "01" || mon === "07") && lab !== lastM && D.weeks[wi].slice(8) <= "07") { txt(svg, X(i), h - 6, lab, "middle"); lastM = lab; }
+    });
+    if (opts.marks) for (const i of opts.marks) el("rect", { x: X(i) - 3, y: m.t, width: 6, height: h - m.t - m.b, fill: "var(--series-2)", opacity: 0.18, rx: 2 }, svg);
+    for (const s of series) {
+      let d = "", pen = false;
+      s.values.forEach((v, i) => { if (v == null || !isFinite(v)) { pen = false; return; } d += (pen ? "L" : "M") + X(i).toFixed(1) + "," + Y(v).toFixed(1); pen = true; });
+      el("path", { d, fill: "none", stroke: s.color, "stroke-width": 2, "stroke-dasharray": s.dash ? "5 4" : "none", "stroke-linejoin": "round" }, svg);
+    }
+    const cross = el("line", { y1: m.t, y2: h - m.b, stroke: "var(--text-muted)", "stroke-width": 1, visibility: "hidden" }, svg);
+    const dots = series.map((s) => el("circle", { r: 4, fill: s.color, stroke: "var(--surface-1)", "stroke-width": 2, visibility: "hidden" }, svg));
+    const hit = el("rect", { x: m.l, y: 0, width: w - m.l - m.r, height: h, fill: "transparent", tabindex: 0 }, svg);
+    function at(ev) {
+      const r = svg.getBoundingClientRect();
+      const px = ((ev.clientX - r.left) / r.width) * w;
+      const i = Math.max(0, Math.min(idx.length - 1, Math.round(((px - m.l) / (w - m.l - m.r)) * (idx.length - 1))));
+      cross.setAttribute("x1", X(i)); cross.setAttribute("x2", X(i)); cross.setAttribute("visibility", "visible");
+      series.forEach((s, k) => { const v = s.values[i]; if (v == null || !isFinite(v)) { dots[k].setAttribute("visibility", "hidden"); return; } dots[k].setAttribute("cx", X(i)); dots[k].setAttribute("cy", Y(v)); dots[k].setAttribute("visibility", "visible"); });
+      showTip(ev, "Week of " + D.weeks[idx[i]], opts.tipRows(i));
+    }
+    hit.addEventListener("pointermove", at);
+    hit.addEventListener("pointerleave", () => { cross.setAttribute("visibility", "hidden"); dots.forEach((d) => d.setAttribute("visibility", "hidden")); hideTip(); });
+  }
+
+  // ---- render ----
+  function render() {
+    const f = F();
+    // cube slice
+    const sold = new Array(W).fill(0), ret = new Array(W).fill(0);
+    let S = 0, R = 0;
+    const mat = {};
+    for (const [wi, ci, co, , s, r] of D.cube) {
+      if (!weekIn(wi, f.period)) continue;
+      // matrix ignores country/cohort filters (they are its axes)
+      const key = ci + "|" + co; const mm = mat[key] || (mat[key] = [0, 0]); mm[0] += s; mm[1] += r;
+      if (f.country !== "all" && String(ci) !== f.country) continue;
+      if (f.cohort !== "all" && String(co) !== f.cohort) continue;
+      sold[wi] += s; ret[wi] += r; S += s; R += r;
+    }
+    // flags slice (cohort does not apply to flags)
+    const cname = f.country === "all" ? null : D.countries[+f.country];
+    const flags = D.flags.filter((x) => weekIn(x.w, f.period) && (!cname || x.cty === cname) && (f.queue === "all" || x.q === f.queue));
+    const prods = new Set(flags.map((x) => x.sc));
+    const perProd = {}; flags.forEach((x) => perProd[x.sc] = (perProd[x.sc] || 0) + 1);
+    const repeats = Object.values(perProd).filter((n) => n >= 2).length;
+    const excess = flags.reduce((a, x) => a + x.ex, 0);
+
+    // KPIs
+    const k = $("kpis"); k.replaceChildren();
+    const kp = [
+      [pct(R / S), "Return rate (units)", "Platform: " + pct(PLATFORM)],
+      [fmt.format(S), "Units sold", ""],
+      [fmt.format(R), "Units returned", ""],
+      [fmt.format(flags.length), "Spike flags", "of " + fmt.format(D.tested) + " product-weeks tested"],
+      [fmt.format(prods.size), "Products flagged", fmt.format(repeats) + " with repeat spikes"],
+      [fmt.format(excess), "Excess returned units", R ? pct(excess / R, 1) + " of returns in view" : ""],
+    ];
+    for (const [v, l, n] of kp) {
+      const d = document.createElement("div"); d.className = "kpi";
+      const a = document.createElement("div"); a.className = "v"; a.textContent = v;
+      const b = document.createElement("div"); b.className = "l"; b.textContent = l;
+      const c = document.createElement("div"); c.className = "n"; c.textContent = n;
+      d.append(a, b, c); k.appendChild(d);
+    }
+
+    // rate line
+    const idx = []; for (let i = 0; i < W; i++) if (weekIn(i, f.period)) idx.push(i);
+    const rate = idx.map((i) => sold[i] ? ret[i] / sold[i] : null);
+    lineChart($("cRate"), idx, [
+      { values: rate, color: "var(--series-1)" },
+      { values: idx.map(() => PLATFORM), color: "var(--ref)", dash: true },
+    ], { label: "Weekly return rate", tipRows: (i) => [["var(--series-1)", " return rate", pct(rate[i])], [null, " sold / returned", fmt.format(sold[idx[i]]) + " / " + fmt.format(ret[idx[i]])], ["var(--ref)", " platform rate", pct(PLATFORM)]] });
+    const tr = $("tRate"); tr.replaceChildren();
+    const tt = document.createElement("table");
+    tt.innerHTML = "<thead><tr><th>Week</th><th class='num'>Sold</th><th class='num'>Returned</th><th class='num'>Rate</th></tr></thead>";
+    const tb = document.createElement("tbody");
+    idx.forEach((i, j) => { const r = tb.insertRow(); [D.weeks[i], fmt.format(sold[i]), fmt.format(ret[i]), pct(rate[j])].forEach((v, c) => { const td = r.insertCell(); td.textContent = v; if (c) td.className = "num"; }); });
+    tt.appendChild(tb); tr.appendChild(tt);
+
+    // flags stacked columns
+    flagsChart(idx, flags);
+    // top contributors
+    topChart(flags);
+    // matrix
+    matrix(mat);
+    // table
+    logTable(flags);
+  }
+
+  function flagsChart(idx, flags) {
+    const host = $("cFlags"); host.replaceChildren();
+    const lg = $("qLegend"); lg.replaceChildren();
+    for (const q of Q) { const s = document.createElement("span"); const i = document.createElement("i"); i.className = "sw"; i.style.background = QC[q]; s.append(i, document.createTextNode(q)); lg.appendChild(s); }
+    const cnt = {}; for (const x of flags) { const c = cnt[x.w] || (cnt[x.w] = { "Account-level": 0, "Product-level": 0, "Needs review": 0 }); c[x.q]++; }
+    const w = host.clientWidth || 560, h = 220, m = { l: 36, r: 8, t: 8, b: 24 };
+    const svg = el("svg", { viewBox: `0 0 ${w} ${h}`, height: h, role: "img", "aria-label": "Flags per week by queue" }, host);
+    const tot = idx.map((i) => cnt[i] ? Q.reduce((a, q) => a + cnt[i][q], 0) : 0);
+    const ymax = niceMax(Math.max(1, ...tot));
+    const bw = (w - m.l - m.r) / idx.length;
+    const Y = (v) => h - m.b - (v / ymax) * (h - m.t - m.b);
+    for (let k = 0; k <= 4; k++) { const v = (ymax * k) / 4; el("line", { x1: m.l, x2: w - m.r, y1: Y(v), y2: Y(v), stroke: "var(--grid)" }, svg); txt(svg, m.l - 6, Y(v) + 4, Math.round(v), "end"); }
+    let lastM = "";
+    idx.forEach((wi, j) => {
+      const lab = monthLabel(D.weeks[wi]); const mon = D.weeks[wi].slice(5, 7);
+      if ((mon === "01" || mon === "07") && lab !== lastM && D.weeks[wi].slice(8) <= "07") { txt(svg, m.l + bw * (j + 0.5), h - 6, lab, "middle"); lastM = lab; }
+      const c = cnt[wi]; if (!c) return;
+      let y0 = h - m.b;
+      const barW = Math.max(1, bw - 2);
+      Q.forEach((q, qi) => {
+        const n = c[q]; if (!n) return;
+        const y1 = Y(0) - (n / ymax) * (h - m.t - m.b);
+        const hh = y0 - (Y(0) - y1) - y0;
+        const top = y0 - (Y(0) - y1);
+        el("rect", { x: m.l + bw * j + 1, y: top, width: barW, height: Math.max(0, y0 - top - (qi ? 0 : 0)), fill: QC[q] }, svg);
+        y0 = top;
+      });
+      const hit = el("rect", { x: m.l + bw * j, y: m.t, width: Math.max(bw, 6), height: h - m.t - m.b, fill: "transparent" }, svg);
+      hit.addEventListener("pointermove", (ev) => showTip(ev, "Week of " + D.weeks[wi], Q.map((q) => [QC[q], " " + q, String(c[q])])));
+      hit.addEventListener("pointerleave", hideTip);
+    });
+  }
+
+  function topChart(flags) {
+    const host = $("cTop"); host.replaceChildren();
+    const agg = {};
+    for (const x of flags) { const a = agg[x.sc] || (agg[x.sc] = { sc: x.sc, d: x.d, ex: 0, n: 0, q: {} }); a.ex += x.ex; a.n++; a.q[x.q] = (a.q[x.q] || 0) + 1; }
+    const top = Object.values(agg).sort((a, b) => b.ex - a.ex).slice(0, 10);
+    if (!top.length) { host.textContent = "No flags in this selection."; return; }
+    const w = host.clientWidth || 560, rowH = 24, h = top.length * rowH + 8, lab = Math.min(230, w * 0.48);
+    const svg = el("svg", { viewBox: `0 0 ${w} ${h}`, height: h, role: "img", "aria-label": "Top contributors" }, host);
+    const max = top[0].ex;
+    top.forEach((a, i) => {
+      const y = i * rowH + 4;
+      const full = a.sc + "  " + (a.d || ""); const name = full.length > 30 ? full.slice(0, 29) + "…" : full;
+      txt(svg, lab - 8, y + 14, name, "end");
+      const domQ = Object.entries(a.q).sort((p, q) => q[1] - p[1])[0][0];
+      const bw = Math.max(2, ((w - lab - 70) * a.ex) / max);
+      el("rect", { x: lab, y: y + 4, width: bw, height: 14, rx: 3, fill: QC[domQ] }, svg);
+      txt(svg, lab + bw + 6, y + 15, fmt.format(a.ex));
+      const hit = el("rect", { x: 0, y, width: w, height: rowH, fill: "transparent", style: "cursor:pointer" }, svg);
+      hit.addEventListener("pointermove", (ev) => showTip(ev, a.sc + " " + (a.d || ""), [[QC[domQ], " excess units", fmt.format(a.ex)], [null, " flagged weeks", String(a.n)], [null, " main queue", domQ]]));
+      hit.addEventListener("pointerleave", hideTip);
+      hit.addEventListener("click", () => { const x = flags.filter((f) => f.sc === a.sc).sort((p, q) => q.ex - p.ex)[0]; openDrill(x); });
+    });
+  }
+
+  function matrix(mat) {
+    const host = $("cMatrix"); host.replaceChildren();
+    const bySold = D.countries.map((c, i) => [i, D.cohorts.reduce((a, _, co) => a + ((mat[i + "|" + co] || [0])[0]), 0)]).sort((a, b) => b[1] - a[1]).slice(0, 10).filter((x) => x[1] > 0);
+    const rates = [];
+    bySold.forEach(([ci]) => D.cohorts.forEach((_, co) => { const m = mat[ci + "|" + co]; if (m && m[0] >= 500) rates.push(m[1] / m[0]); }));
+    const rmax = Math.max(0.0001, ...rates);
+    const steps = ["--seq-0", "--seq-1", "--seq-2", "--seq-3", "--seq-4", "--seq-5", "--seq-6", "--seq-7"];
+    const t = document.createElement("table"); t.className = "matrix";
+    const hr = t.createTHead().insertRow();
+    ["Country", ...D.cohorts, "All"].forEach((h, i) => { const th = document.createElement("th"); th.textContent = h; if (i) th.className = "num"; hr.appendChild(th); });
+    const tb = t.createTBody();
+    for (const [ci] of bySold) {
+      const r = tb.insertRow(); r.style.cursor = "default";
+      const c0 = r.insertCell(); c0.textContent = D.countries[ci];
+      let s = 0, re = 0;
+      D.cohorts.forEach((co, j) => {
+        const m = mat[ci + "|" + j]; const td = r.insertCell(); td.className = "cell";
+        if (!m || m[0] < 500) { td.textContent = "–"; td.title = "fewer than 500 units sold"; return; }
+        s += m[0]; re += m[1];
+        const v = m[1] / m[0]; const step = Math.min(7, Math.floor((v / rmax) * 7.999));
+        td.style.background = `var(${steps[step]})`; td.style.color = step >= 5 ? "var(--cell-ink-hi)" : "var(--text-primary)";
+        td.textContent = pct(v, 1); td.title = `${D.countries[ci]} · ${co}: ${fmt.format(m[1])} returned of ${fmt.format(m[0])} sold`;
+      });
+      const all = r.insertCell(); all.className = "num"; all.textContent = s ? pct(re / s, 1) : "–";
+    }
+    host.appendChild(t);
+    const n = document.createElement("p"); n.className = "cap"; n.style.marginTop = "8px"; n.textContent = "Cells with fewer than 500 units sold are hidden. Country and cohort filters do not apply here: they are the axes."; host.appendChild(n);
+  }
+
+  // ---- anomaly table ----
+  const COLS = [
+    ["Week", (x) => D.weeks[x.w], (x) => x.w],
+    ["Code", (x) => x.sc, (x) => x.sc],
+    ["Product", (x) => x.d || "", (x) => x.d || "", "desc"],
+    ["Sold", (x) => fmt.format(x.sold), (x) => x.sold, "num"],
+    ["Returned", (x) => fmt.format(x.ret), (x) => x.ret, "num"],
+    ["Rate", (x) => x.rate.toFixed(1) + "%", (x) => x.rate, "num"],
+    ["Baseline", (x) => x.base.toFixed(1) + "%", (x) => x.base, "num"],
+    ["Excess", (x) => fmt.format(x.ex), (x) => x.ex, "num"],
+    ["z", (x) => x.z.toFixed(1), (x) => x.z, "num"],
+    ["Customers", (x) => String(x.cust), (x) => x.cust, "num"],
+    ["Top cust. %", (x) => x.top.toFixed(0) + "%", (x) => x.top, "num"],
+    ["Top country", (x) => x.cty, (x) => x.cty],
+    ["Queue", (x) => x.q, (x) => x.q],
+  ];
+  let sortCol = 7, sortDir = -1, current = [], selKey = null;
+  const thead = $("tLog").tHead, tbody = $("tLog").tBodies[0];
+  (function head() {
+    const r = thead.insertRow();
+    COLS.forEach(([h, , , cls], i) => {
+      const th = document.createElement("th"); th.textContent = h; if (cls === "num") th.className = "num";
+      th.tabIndex = 0;
+      const go = () => { if (sortCol === i) sortDir = -sortDir; else { sortCol = i; sortDir = cls === "num" ? -1 : 1; } drawRows(); };
+      th.addEventListener("click", go); th.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
+      r.appendChild(th);
+    });
+  })();
+  $("q").addEventListener("input", drawRows);
+  function logTable(flags) { current = flags; drawRows(); }
+  function drawRows() {
+    const q = $("q").value.trim().toLowerCase();
+    const key = COLS[sortCol][2];
+    let rows = current.filter((x) => !q || x.sc.toLowerCase().includes(q) || (x.d || "").toLowerCase().includes(q));
+    rows.sort((a, b) => { const p = key(a), r = key(b); return (p < r ? -1 : p > r ? 1 : 0) * sortDir; });
+    $("count").textContent = fmt.format(rows.length) + " flags" + (rows.length > 300 ? " (showing first 300)" : "");
+    Array.from(thead.rows[0].cells).forEach((th, i) => { th.textContent = COLS[i][0] + (i === sortCol ? (sortDir < 0 ? " ▼" : " ▲") : ""); });
+    tbody.replaceChildren();
+    for (const x of rows.slice(0, 300)) {
+      const r = tbody.insertRow(); r.tabIndex = 0;
+      if (selKey === x.sc + "|" + x.w) r.className = "sel";
+      COLS.forEach(([, v, , cls]) => {
+        const td = r.insertCell(); if (cls) td.className = cls;
+        if (v === COLS[12][1]) { const p = document.createElement("span"); p.className = "pill"; const i = document.createElement("i"); i.className = "sw"; i.style.background = QC[x.q]; p.append(i, document.createTextNode(x.q)); td.appendChild(p); }
+        else td.textContent = v(x);
+      });
+      r.addEventListener("click", () => openDrill(x));
+      r.addEventListener("keydown", (e) => { if (e.key === "Enter") openDrill(x); });
+    }
+  }
+
+  // ---- drill-down ----
+  function openDrill(x) {
+    selKey = x.sc + "|" + x.w; drawRows();
+    $("drill").classList.add("open");
+    $("dTitle").textContent = x.sc + " · " + (x.d || "");
+    $("dSub").textContent = "Flagged week of " + D.weeks[x.w] + (repeatSet.has(x.sc) ? " · repeat offender (flagged in 2+ weeks)" : "");
+    const meta = $("dMeta"); meta.replaceChildren();
+    [["Return rate", x.rate.toFixed(1) + "%"], ["Baseline", x.base.toFixed(1) + "%"], ["Sold / returned", fmt.format(x.sold) + " / " + fmt.format(x.ret)], ["Excess units", fmt.format(x.ex)], ["z-score", x.z.toFixed(1)], ["Returning customers", String(x.cust)], ["Top customer share", x.top.toFixed(0) + "%"], ["High-returner customers", String(x.hr)]]
+      .forEach(([l, v]) => { const d = document.createElement("div"); const b = document.createElement("b"); b.textContent = v; d.append(b, document.createTextNode(l)); meta.appendChild(d); });
+    const v = $("dVerdict");
+    v.style.borderLeftColor = QC[x.q];
+    v.textContent = x.q === "Account-level"
+      ? `Account-level: ${x.top.toFixed(0)}% of this week's returns came from one customer. Check the account first (bulk order cancelled, B2B dispute, serial returner) before touching the product listing.`
+      : x.q === "Product-level"
+      ? `Product-level: returns are spread over ${x.cust} customers with no one above 50%. Likely a product cause: check quality batch, listing images and size or description information.`
+      : `Needs review: ${x.cust} returning customer(s), top customer ${x.top.toFixed(0)}%. Neither pattern is clear; review the orders manually.`;
+    const s = D.series[x.sc];
+    const rate = s.s.map((n, i) => n ? s.r[i] / n : null);
+    const marks = D.flags.filter((f) => f.sc === x.sc).map((f) => f.w);
+    const idx = Array.from({ length: W }, (_, i) => i);
+    lineChart($("dChart"), idx, [
+      { values: rate.map((r) => r == null ? null : Math.min(r, 1.5)), color: "var(--series-1)" },
+      { values: s.b, color: "var(--ref)", dash: true },
+    ], { label: "Product return rate vs baseline", height: 200, marks, tipRows: (i) => [["var(--series-1)", " return rate", pct(rate[i], 1)], ["var(--ref)", " baseline", pct(s.b[i], 1)], [null, " sold / returned", fmt.format(s.s[i]) + " / " + fmt.format(s.r[i])]] });
+    barList($("dCountry"), x.byC); barList($("dCohort"), x.byH);
+    $("drill").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  function barList(host, rows) {
+    host.replaceChildren();
+    if (!rows.length) { host.textContent = "No breakdown available."; return; }
+    const max = rows[0][1];
+    for (const [name, n] of rows) {
+      const r = document.createElement("div"); r.className = "row";
+      const a = document.createElement("div"); a.textContent = name;
+      const t = document.createElement("div"); t.className = "track"; const f = document.createElement("div"); f.className = "fill"; f.style.width = (100 * n / max) + "%"; t.appendChild(f);
+      const v = document.createElement("div"); v.className = "val"; v.textContent = fmt.format(n);
+      r.append(a, t, v); host.appendChild(r);
+    }
+  }
+  $("dClose").addEventListener("click", () => { $("drill").classList.remove("open"); selKey = null; drawRows(); });
+
+  let rt; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(render, 150); });
+  render();
+})();
+</script>
+</body>
+</html>

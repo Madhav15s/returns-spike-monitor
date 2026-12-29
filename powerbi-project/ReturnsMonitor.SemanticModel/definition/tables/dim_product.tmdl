@@ -1,0 +1,49 @@
+/// Product (StockCode) list: the stand-in for brand.
+table dim_product
+	lineageTag: a831c46d-2fec-57ea-8e58-e83e811b4a6f
+
+	column StockCode
+		dataType: string
+		isKey
+		lineageTag: fc4e126c-cb67-5037-a056-b3a7e73aca31
+		summarizeBy: none
+		sourceColumn: StockCode
+
+	column Description
+		dataType: string
+		lineageTag: 57a781a4-995a-5610-9d17-0851401df229
+		summarizeBy: none
+		sourceColumn: Description
+
+	column flagged_weeks
+		dataType: int64
+		formatString: #,##0
+		lineageTag: 96865be4-0425-5800-9012-246ec60a5270
+		summarizeBy: none
+		sourceColumn: flagged_weeks
+
+	column repeat_anomaly
+		dataType: string
+		lineageTag: 280531d6-2b13-5e63-997a-95705c4ac958
+		summarizeBy: none
+		sourceColumn: repeat_anomaly
+
+	column Product
+		dataType: string
+		lineageTag: 71ace380-47b5-577d-ad4d-e5938cce58b9
+		summarizeBy: none
+		sourceColumn: Product
+
+	partition dim_product = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(DataFolder & "dim_product.csv"), [Delimiter = ",", Columns = 4, Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Selected = Table.SelectColumns(Promoted, {"StockCode", "Description", "flagged_weeks", "repeat_anomaly"}),
+				    Typed = Table.TransformColumnTypes(Selected, {{"StockCode", type text}, {"Description", type text}, {"flagged_weeks", Int64.Type}, {"repeat_anomaly", type text}}, "en-US"),
+				    Labeled = Table.AddColumn(Typed, "Product", each [StockCode] & " - " & Text.Trim([Description]), type text)
+				in
+				    Labeled
+
+	annotation PBI_ResultType = Table

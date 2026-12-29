@@ -1,0 +1,23 @@
+relationship ba038ff4-ec16-5dfe-80dd-1f2c68882d3b
+	fromColumn: fact_sales.StockCode
+	toColumn: dim_product.StockCode
+
+relationship 490ac5ec-12e0-598b-b58d-b55960e19750
+	fromColumn: fact_sales.week
+	toColumn: dim_week.week
+
+relationship 02cf932f-1c0f-5578-95e4-ced4d8f55368
+	fromColumn: fact_product_week.StockCode
+	toColumn: dim_product.StockCode
+
+relationship 1e07e8d6-3664-5cef-bf35-d03c12187189
+	fromColumn: fact_product_week.week
+	toColumn: dim_week.week
+
+relationship 41134bda-7472-5cf8-8f1c-603e354355fc
+	fromColumn: anomaly_log.StockCode
+	toColumn: dim_product.StockCode
+
+relationship 3e472c9d-595a-596c-b5f0-f83e131b0562
+	fromColumn: anomaly_log.week
+	toColumn: dim_week.week

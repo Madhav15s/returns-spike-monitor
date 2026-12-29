@@ -1,0 +1,74 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.13.0/schema.json",
+  "name": "flagKpis",
+  "position": {
+    "x": 840,
+    "y": 16,
+    "z": 2000,
+    "height": 112,
+    "width": 424,
+    "tabOrder": 2000
+  },
+  "visual": {
+    "visualType": "cardVisual",
+    "query": {
+      "queryState": {
+        "Data": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact_product_week"
+                    }
+                  },
+                  "Property": "Spike Flags"
+                }
+              },
+              "queryRef": "fact_product_week.Spike Flags",
+              "nativeQueryRef": "Spike Flags"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "anomaly_log"
+                    }
+                  },
+                  "Property": "Repeat Offenders"
+                }
+              },
+              "queryRef": "anomaly_log.Repeat Offenders",
+              "nativeQueryRef": "Repeat Offenders"
+            }
+          ]
+        }
+      }
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Spike flags (all countries)'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "drillFilterOtherVisuals": true
+  }
+}

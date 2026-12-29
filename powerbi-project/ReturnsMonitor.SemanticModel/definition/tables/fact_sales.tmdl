@@ -1,0 +1,103 @@
+/// Units sold and returned per week x product x country x customer cohort.
+table fact_sales
+	lineageTag: b8e415fa-471e-59f3-a1df-55744e9ef989
+
+	/// Units sold in the current filter context.
+	measure 'Sold Units' = SUM ( fact_sales[sold] )
+		formatString: #,##0
+		lineageTag: 18da7370-0f0a-5dec-9b8a-1999c19d828e
+
+	/// Units returned (credit-note lines).
+	measure 'Returned Units' = SUM ( fact_sales[returned] )
+		formatString: #,##0
+		lineageTag: 576d3d5a-71bd-5571-8749-f255d50b54fe
+
+	/// Returned units / sold units.
+	measure 'Return Rate' = DIVIDE ( [Returned Units], [Sold Units] )
+		formatString: 0.00%
+		lineageTag: 51cd09b5-390d-5f8d-b534-be30884b4459
+
+	/// Return rate over all data, ignoring every filter: the platform baseline.
+	measure 'Platform Return Rate' = CALCULATE ( [Return Rate], REMOVEFILTERS () )
+		formatString: 0.00%
+		lineageTag: 57daed31-6d7e-5ed6-9e1d-725748c62a47
+
+	/// Gap to the platform baseline, in percentage points.
+	measure 'Rate vs Platform' = [Return Rate] - [Platform Return Rate]
+		formatString: +0.00%;-0.00%;0.00%
+		lineageTag: 8f365210-e91a-536d-87e8-2e40fa24351b
+
+	/// Return rate in the week before the latest week in context.
+	measure 'Prev Week Return Rate' =
+			VAR _wk = MAX ( dim_week[week] )
+			RETURN
+			    CALCULATE ( [Return Rate], REMOVEFILTERS ( dim_week ), dim_week[week] = _wk - 7 )
+		formatString: 0.00%
+		lineageTag: 7cacbf8f-553d-5fa2-919f-65b90ce6d5b0
+
+	/// Week-on-week change in return rate, in percentage points. Use it to rank top movers.
+	measure 'WoW Change' = [Return Rate] - [Prev Week Return Rate]
+		formatString: +0.00%;-0.00%;0.00%
+		lineageTag: b63f8a6d-3140-5007-971e-3d8842504b84
+
+	column week
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		isHidden
+		lineageTag: 75909670-84a1-50b8-bf2d-b386b45e6961
+		summarizeBy: none
+		sourceColumn: week
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column StockCode
+		dataType: string
+		isHidden
+		lineageTag: b74fd4cd-ee10-56a9-b606-7f4b15aeba9d
+		summarizeBy: none
+		sourceColumn: StockCode
+
+	column Country
+		dataType: string
+		lineageTag: ff2546e5-020b-5ba5-b7f2-5b852719fbdc
+		summarizeBy: none
+		sourceColumn: Country
+
+	column cohort
+		dataType: string
+		lineageTag: c9072cee-2dad-5e2f-92f9-da24ad045ac9
+		summarizeBy: none
+		sourceColumn: cohort
+
+	column high_returner
+		dataType: string
+		lineageTag: 575343e3-2a9e-5ec6-94a1-7ee33880ca27
+		summarizeBy: none
+		sourceColumn: high_returner
+
+	column sold
+		dataType: int64
+		formatString: #,##0
+		lineageTag: 5efd41da-5c60-5b5b-b8b2-d88306ce0894
+		summarizeBy: none
+		sourceColumn: sold
+
+	column returned
+		dataType: int64
+		formatString: #,##0
+		lineageTag: 6fe9935d-2b30-54fe-a136-fe9435b79e35
+		summarizeBy: none
+		sourceColumn: returned
+
+	partition fact_sales = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(DataFolder & "fact_sales.csv"), [Delimiter = ",", Columns = 7, Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Selected = Table.SelectColumns(Promoted, {"week", "StockCode", "Country", "cohort", "high_returner", "sold", "returned"}),
+				    Typed = Table.TransformColumnTypes(Selected, {{"week", type date}, {"StockCode", type text}, {"Country", type text}, {"cohort", type text}, {"high_returner", type text}, {"sold", Int64.Type}, {"returned", Int64.Type}}, "en-US")
+				in
+				    Typed
+
+	annotation PBI_ResultType = Table

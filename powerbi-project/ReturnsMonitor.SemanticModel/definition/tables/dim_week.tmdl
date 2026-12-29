@@ -1,0 +1,42 @@
+/// Week calendar (weeks start Monday).
+table dim_week
+	lineageTag: f9565c47-5c29-50df-8b6d-7eccc72f85ef
+
+	column week
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		isKey
+		lineageTag: fe93076d-dba1-540d-97b2-eacb187a4969
+		summarizeBy: none
+		sourceColumn: week
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column month
+		dataType: dateTime
+		formatString: mmm yyyy
+		lineageTag: fc591f17-72f9-531a-ba94-285b6ee1bf85
+		summarizeBy: none
+		sourceColumn: month
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column year
+		dataType: int64
+		formatString: 0
+		lineageTag: 1314b1ec-0c9f-5bc3-812c-6a20e401c4b8
+		summarizeBy: none
+		sourceColumn: year
+
+	partition dim_week = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(DataFolder & "dim_week.csv"), [Delimiter = ",", Columns = 3, Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Selected = Table.SelectColumns(Promoted, {"week", "month", "year"}),
+				    Typed = Table.TransformColumnTypes(Selected, {{"week", type date}, {"month", type date}, {"year", Int64.Type}}, "en-US")
+				in
+				    Typed
+
+	annotation PBI_ResultType = Table

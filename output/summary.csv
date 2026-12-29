@@ -1,0 +1,20 @@
+metric,value
+clean transaction lines,1021130.0
+products (StockCodes),4722.0
+customers,5875.0
+weeks covered,104.0
+"platform return rate, units %",4.18
+"platform return rate, value %",3.65
+product-weeks tested,38392.0
+product-weeks flagged,858.0
+distinct products flagged,505.0
+products with repeat anomalies,184.0
+excess returned units in flagged weeks,191009.0
+flagged excess as % of all returned units,40.8
+median days a flag lands before month-end review,17.0
+"high-return customers (top 5%, >=5 orders)",108.0
+flags with >=80% of returns from one customer,793.0
+flags in account-level queue,793.0
+flags in product-level queue,9.0
+flags in needs-review queue,56.0
+distinct products in product-level queue,4.0

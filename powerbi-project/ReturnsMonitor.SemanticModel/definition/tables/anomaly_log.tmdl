@@ -1,0 +1,133 @@
+/// One row per flagged product-week, with drill-down fields and the routing queue.
+table anomaly_log
+	lineageTag: 29afd5b0-1e61-5c7a-a299-d08569df9d20
+
+	/// Flagged product-weeks in the anomaly log.
+	measure Anomalies = COUNTROWS ( anomaly_log )
+		formatString: #,##0
+		lineageTag: 54b7c503-831e-53f7-b602-1fe9a93a600a
+
+	/// Returned units above the expected (baseline x sold) in flagged weeks.
+	measure 'Excess Units' = SUM ( anomaly_log[excess_units] )
+		formatString: #,##0
+		lineageTag: d9641987-ff88-56e7-8286-ea0c6f3de2ea
+
+	/// Share of flags where one customer made at least 80% of the returns.
+	measure 'Account-level Share' = DIVIDE ( CALCULATE ( [Anomalies], KEEPFILTERS ( anomaly_log[queue] = "Account-level" ) ), [Anomalies] )
+		formatString: 0.0%
+		lineageTag: d57c125a-169f-5e67-8121-9fcb0d1b5649
+
+	/// Products flagged in two or more weeks within the current filters (184 over all data).
+	measure 'Repeat Offenders' = COUNTROWS ( FILTER ( VALUES ( anomaly_log[StockCode] ), CALCULATE ( COUNTROWS ( anomaly_log ) ) >= 2 ) ) + 0
+		formatString: #,##0
+		lineageTag: 4ebd7e93-2753-5cc3-b2d3-b9eece89c590
+
+	column week
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		lineageTag: 801dc0ee-305c-50fb-ab6c-7a1af5d2cbcc
+		summarizeBy: none
+		sourceColumn: week
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column StockCode
+		dataType: string
+		lineageTag: db16405c-dd0c-50a6-a4dd-8cb16f304622
+		summarizeBy: none
+		sourceColumn: StockCode
+
+	column Description
+		dataType: string
+		lineageTag: dc93dd32-228a-50a1-b3d6-ead612d7eb7c
+		summarizeBy: none
+		sourceColumn: Description
+
+	column sold_units
+		dataType: int64
+		formatString: #,##0
+		lineageTag: 9418cbb4-30e6-563b-aedc-375d498f5805
+		summarizeBy: none
+		sourceColumn: sold_units
+
+	column returned_units
+		dataType: int64
+		formatString: #,##0
+		lineageTag: 44cad6e4-e7bc-58ce-9bee-94ab17aecfdf
+		summarizeBy: none
+		sourceColumn: returned_units
+
+	column return_rate_pct
+		dataType: double
+		formatString: 0.0
+		lineageTag: 0e7ea458-7998-58da-b165-e360f7a744c8
+		summarizeBy: none
+		sourceColumn: return_rate_pct
+
+	column baseline_rate_pct
+		dataType: double
+		formatString: 0.0
+		lineageTag: 03b31a96-086a-5465-bff8-919e2382e29d
+		summarizeBy: none
+		sourceColumn: baseline_rate_pct
+
+	column excess_units
+		dataType: int64
+		formatString: #,##0
+		lineageTag: f37e1ad1-0e80-557f-8c2c-ba27a60713d2
+		summarizeBy: none
+		sourceColumn: excess_units
+
+	column z_score
+		dataType: double
+		formatString: 0.0
+		lineageTag: 9696baaf-e4e6-5397-8bb9-74209568b34e
+		summarizeBy: none
+		sourceColumn: z_score
+
+	column returning_customers
+		dataType: int64
+		formatString: #,##0
+		lineageTag: a0836af8-fa11-508c-b470-c49386b5f0a0
+		summarizeBy: none
+		sourceColumn: returning_customers
+
+	column top_customer_share_pct
+		dataType: double
+		formatString: 0
+		lineageTag: 075c7d08-6f9c-5acb-b3d2-fefdcd7a9290
+		summarizeBy: none
+		sourceColumn: top_customer_share_pct
+
+	column high_returner_customers
+		dataType: int64
+		formatString: #,##0
+		lineageTag: a3f3309b-aacf-56a9-b306-7c35134f0e40
+		summarizeBy: none
+		sourceColumn: high_returner_customers
+
+	column top_country
+		dataType: string
+		lineageTag: d2fc8c85-3043-596c-b630-7ff0885e025e
+		summarizeBy: none
+		sourceColumn: top_country
+
+	column queue
+		dataType: string
+		lineageTag: f04e8612-82cb-5493-949c-1d2b6f19e62d
+		summarizeBy: none
+		sourceColumn: queue
+
+	partition anomaly_log = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(DataFolder & "anomaly_log.csv"), [Delimiter = ",", Columns = 15, Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Selected = Table.SelectColumns(Promoted, {"week", "StockCode", "Description", "sold_units", "returned_units", "return_rate_%", "baseline_rate_%", "excess_units", "z_score", "returning_customers", "top_customer_share_%", "high_returner_customers", "top_country", "queue"}),
+				    Renamed = Table.RenameColumns(Selected, {{"return_rate_%", "return_rate_pct"}, {"baseline_rate_%", "baseline_rate_pct"}, {"top_customer_share_%", "top_customer_share_pct"}}),
+				    Typed = Table.TransformColumnTypes(Renamed, {{"week", type date}, {"StockCode", type text}, {"Description", type text}, {"sold_units", Int64.Type}, {"returned_units", Int64.Type}, {"return_rate_pct", type number}, {"baseline_rate_pct", type number}, {"excess_units", Int64.Type}, {"z_score", type number}, {"returning_customers", Int64.Type}, {"top_customer_share_pct", type number}, {"high_returner_customers", Int64.Type}, {"top_country", type text}, {"queue", type text}}, "en-US")
+				in
+				    Typed
+
+	annotation PBI_ResultType = Table

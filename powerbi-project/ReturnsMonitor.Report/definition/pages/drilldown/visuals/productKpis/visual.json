@@ -1,0 +1,80 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.13.0/schema.json",
+  "name": "productKpis",
+  "position": {
+    "x": 648,
+    "y": 16,
+    "z": 2000,
+    "height": 72,
+    "width": 616,
+    "tabOrder": 2000
+  },
+  "visual": {
+    "visualType": "cardVisual",
+    "query": {
+      "queryState": {
+        "Data": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact_sales"
+                    }
+                  },
+                  "Property": "Return Rate"
+                }
+              },
+              "queryRef": "fact_sales.Return Rate",
+              "nativeQueryRef": "Return Rate"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact_product_week"
+                    }
+                  },
+                  "Property": "Baseline Rate"
+                }
+              },
+              "queryRef": "fact_product_week.Baseline Rate",
+              "nativeQueryRef": "Baseline Rate"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "anomaly_log"
+                    }
+                  },
+                  "Property": "Anomalies"
+                }
+              },
+              "queryRef": "anomaly_log.Anomalies",
+              "nativeQueryRef": "Anomalies"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "anomaly_log"
+                    }
+                  },
+                  "Property": "Excess Units"
+                }
+              },
+              "queryRef": "anomaly_log.Excess Units",
+              "nativeQueryRef": "Excess Units"
+            }
+          ]
+        }
+      }
+    },
+    "drillFilterOtherVisuals": true
+  }
+}

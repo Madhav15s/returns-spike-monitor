@@ -1,0 +1,5 @@
+/// Folder that holds the CSVs written by src/export_powerbi.py. Change it if you move the project.
+expression DataFolder = "C:\path\to\returns-spike-monitor\powerbi\" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: e65afeab-89b3-5894-a864-6f5c59f8d429
+
+	annotation PBI_ResultType = Text

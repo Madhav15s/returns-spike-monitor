@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Report",
+    "displayName": "ReturnsMonitor"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "302871fa-fd3c-5a1c-9632-20aa616c9f51"
+  }
+}

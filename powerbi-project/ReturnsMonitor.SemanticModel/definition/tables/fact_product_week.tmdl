@@ -1,0 +1,108 @@
+/// One row per product x week: units, trailing 8-week baseline, z-score, spike flag and queue.
+table fact_product_week
+	lineageTag: 892d9d8f-38ab-5df3-b7ac-caafbd9254ce
+
+	/// Product-weeks flagged as return spikes.
+	measure 'Spike Flags' = CALCULATE ( COUNTROWS ( fact_product_week ), KEEPFILTERS ( fact_product_week[flag] = TRUE () ) ) + 0
+		formatString: #,##0
+		lineageTag: c718ba41-67cd-58ac-a766-e5092fb96377
+
+	/// Product-weeks with enough volume to be tested.
+	measure 'Tested Product-Weeks' = CALCULATE ( COUNTROWS ( fact_product_week ), KEEPFILTERS ( fact_product_week[tested] = TRUE () ) )
+		formatString: #,##0
+		lineageTag: dbbaea35-43cf-5982-80ae-c9023c7ece5b
+
+	/// Volume-weighted trailing 8-week baseline. For one product it equals that product's baseline.
+	measure 'Baseline Rate' = DIVIDE ( SUMX ( fact_product_week, fact_product_week[baseline_rate] * fact_product_week[sold] ), SUMX ( FILTER ( fact_product_week, NOT ISBLANK ( fact_product_week[baseline_rate] ) ), fact_product_week[sold] ) )
+		formatString: 0.00%
+		lineageTag: a7eea4d7-4094-55b2-8fa2-9cbf16738895
+
+	column StockCode
+		dataType: string
+		isHidden
+		lineageTag: c94d72e3-2d51-5452-941c-a1959e7117f3
+		summarizeBy: none
+		sourceColumn: StockCode
+
+	column week
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		isHidden
+		lineageTag: 799df584-4d3c-5f88-b617-b5cd73742727
+		summarizeBy: none
+		sourceColumn: week
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column sold
+		dataType: int64
+		formatString: #,##0
+		lineageTag: e99fab73-e5dc-5564-b7e4-3cd4185d4c18
+		summarizeBy: none
+		sourceColumn: sold
+
+	column returned
+		dataType: int64
+		formatString: #,##0
+		lineageTag: 28634206-8e85-53b1-a5c2-616522ad3560
+		summarizeBy: none
+		sourceColumn: returned
+
+	column baseline_rate
+		dataType: double
+		formatString: 0.00%
+		lineageTag: 89e87d9e-f6bd-552a-bb81-99f0450c5e4c
+		summarizeBy: none
+		sourceColumn: baseline_rate
+
+	column expected
+		dataType: double
+		formatString: #,##0.0
+		lineageTag: 66a4b8e6-b7c7-54c8-beec-54d94da6d86d
+		summarizeBy: none
+		sourceColumn: expected
+
+	column excess
+		dataType: double
+		formatString: #,##0.0
+		lineageTag: 0f69a29b-578e-5a5a-b4d4-ee9110fe4c84
+		summarizeBy: none
+		sourceColumn: excess
+
+	column z
+		dataType: double
+		formatString: 0.0
+		lineageTag: 89cd8659-a43f-5a4a-9b95-711d3e401365
+		summarizeBy: none
+		sourceColumn: z
+
+	column tested
+		dataType: boolean
+		lineageTag: 3bb0f09c-c352-59b0-a32a-415f8b6b599a
+		summarizeBy: none
+		sourceColumn: tested
+
+	column flag
+		dataType: boolean
+		lineageTag: e21c7a55-4aec-5ea9-9950-ebf1ea1c01a0
+		summarizeBy: none
+		sourceColumn: flag
+
+	column queue
+		dataType: string
+		lineageTag: ccde7b1c-a032-53ae-a496-e9f99f1aa9f3
+		summarizeBy: none
+		sourceColumn: queue
+
+	partition fact_product_week = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(DataFolder & "fact_product_week.csv"), [Delimiter = ",", Columns = 11, Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Selected = Table.SelectColumns(Promoted, {"StockCode", "week", "sold", "returned", "baseline_rate", "expected", "excess", "z", "tested", "flag", "queue"}),
+				    Typed = Table.TransformColumnTypes(Selected, {{"StockCode", type text}, {"week", type date}, {"sold", Int64.Type}, {"returned", Int64.Type}, {"baseline_rate", type number}, {"expected", type number}, {"excess", type number}, {"z", type number}, {"tested", type logical}, {"flag", type logical}, {"queue", type text}}, "en-US")
+				in
+				    Typed
+
+	annotation PBI_ResultType = Table
